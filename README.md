@@ -11,7 +11,7 @@ A small Windows app that turns your Counter-Strike 2 matches into stats, awards 
 
 ## Download and start
 
-1. Download `CS2SquadTracker-v<version>.zip` from [Releases](../../releases).
+1. Download `CS2SquadTracker-v<version>.zip` from [Releases](../../releases), under **Assets**. Don't use the green **Code → Download ZIP** button: that's the source code, and it won't run.
 2. Unzip it anywhere and double-click `Start.bat`. The first start downloads Python once (about 25 MB), so it needs internet that one time.
 3. Follow the welcome screen: your Steam ID, then your Steam Web API key, match history authentication code and latest match sharing code (all explained in the app).
 
