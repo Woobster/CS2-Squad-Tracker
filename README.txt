@@ -33,6 +33,13 @@ After that, the more you play with the tracker running, the more it
 knows: every new match is fetched and read automatically.
 
 
+WHAT'S NEW IN V1.3.4
+--------------------
+- 15 new roasts: team kills, decoys, molotovs, tasers, no-scopes, ninja
+  defuses, bomb plants and more.
+- Roasts no longer assume everyone is a "he".
+
+
 WHAT'S NEW IN V1.3.3
 --------------------
 - CS2 Scan is now included: an anti-cheat check made by Wrasko
