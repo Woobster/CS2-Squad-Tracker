@@ -4,7 +4,7 @@ Extends `claude/design-v1.3-full.md`. Everything there still holds unless this c
 
 ## Why
 
-The friend groups have both men and women, so roasts must not say he/his/him. Klávus also wants more variety in Roast of the night: 15 new roasts were drafted together and approved on 2026-12-05.
+The friend groups have both men and women, so roasts must not say he/his/him. The owner also wants more variety in Roast of the night: 15 new roasts were drafted together and approved on 2026-12-05.
 
 ## Goals
 
@@ -25,7 +25,7 @@ The friend groups have both men and women, so roasts must not say he/his/him. Kl
 
 ## Approaches
 
-1. **Add the 15 the same way as the current 20** (JSON entry plus its case in `roasts._vars`). **Picked by Klávus.**
+1. **Add the 15 the same way as the current 20** (JSON entry plus its case in `roasts._vars`). **Picked by the owner.**
 2. Let `roasts.json` name the stat for each placeholder, so future roasts need no code. Not picked for now; it's the groundwork for the parked own-file idea.
 
 ## Design
