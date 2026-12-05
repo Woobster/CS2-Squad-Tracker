@@ -35,6 +35,10 @@ knows: every new match is fetched and read automatically.
 
 WHAT'S NEW IN V1.3.3
 --------------------
+- CS2 Scan is now included: an anti-cheat check made by Wrasko
+  (https://wrasko.com/game/). It scores every player in your demos for
+  wallhack and aim help. Double-click "CS2 Scan.bat". See "CS2 SCAN"
+  below. Big thanks to Wrasko for letting us bundle it!
 - New Dashboard tab: your own stats over all your matches, with trends,
   maps, teammates, opponents, records and (from demos) ADR, rating and
   more. It always shows the stats of whoever uses the app. Thanks to a
@@ -84,6 +88,23 @@ WHAT'S NEW IN V1.2
 - Event files keep all the stats, so old demo files can be deleted.
 - A setting to delete demos after they are read.
 - Only one copy of the tracker can run at a time.
+
+
+CS2 SCAN (ANTI-CHEAT CHECK) - MADE BY WRASKO
+--------------------------------------------
+CS2 Scan was made by Wrasko and is included with his permission.
+Check out his other stuff: https://wrasko.com/game/
+
+It reads your CS2 demos and gives every player a wallhack score and an
+aim score from 0 to 100, and looks extra closely at the people you
+queue with.
+  1. Start the tracker with Start.bat at least once (CS2 Scan uses the
+     Python the tracker sets up, and the demos it downloads).
+  2. Double-click "CS2 Scan.bat". The report opens in your browser.
+The scores are suspicion scores, not proof: smurfs and good players
+stand out too. Always watch the demo before you judge anyone.
+Everything CS2 Scan finds stays in the Cs2scan-main folder on your PC.
+More details: Cs2scan-main\README.md
 
 
 UPDATING FROM AN OLDER VERSION
@@ -184,6 +205,8 @@ RESTORING A BACKUP
 
 CREDITS
 -------
+- CS2 Scan, the anti-cheat check, by Wrasko - https://wrasko.com/game/
+  Thanks for letting it ride along!
 - demoparser2 (reads CS2 demo files)
 - boiler-writter (downloads demos from Steam). See the "licenses" folder.
 - Barlow and Barlow Condensed fonts, under the SIL Open Font License.

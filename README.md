@@ -8,6 +8,7 @@ A small Windows app that turns your Counter-Strike 2 matches into stats, awards 
 - People and groups: track your friends across their alt accounts, by Steam ID
 - **Rivals:** the players you keep meeting, with you or against you
 - Imports your older matches from Steam's match history page
+- **CS2 Scan**, an anti-cheat check by [Wrasko](https://wrasko.com/game/), comes bundled: it scores every player in your demos for wallhack and aim help, and looks closer at the people you queue with. Start it with `CS2 Scan.bat`.
 
 ## Download and start
 
@@ -27,5 +28,9 @@ Everything is stored in `%APPDATA%\CS2SquadTracker` on your PC. The app talks on
 - Run the tests: `pip install fastapi uvicorn python-multipart httpx pytest demoparser2==0.42.2`, then `python -m pytest -q tests`.
 - Run it locally: `cd app && python -m cs2tracker`.
 - Build the release zip: put the Windows wheels in `assets/wheels/` and boiler-writter in `assets/vendor/boiler-writter/`, then run `python tools/build_zip.py`. The build runs `tools/privacy_scan.py` on everything it ships and refuses to write the zip if it finds a Steam ID, a match sharing code, a database or demo file, or a name from the optional, git-ignored `tools/denylist.txt`.
+
+## Credits
+
+- **CS2 Scan** (`Cs2scan-main/`) was made by **Wrasko** and is included with his permission. Check out his stuff: https://wrasko.com/game/
 
 Third-party licences are in [licenses/](licenses).
