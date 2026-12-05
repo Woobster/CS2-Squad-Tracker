@@ -1,0 +1,8 @@
+# output and data created when the scan runs
+results/
+suspects/
+cs2scan_report.html
+cs2scan_results.json
+config.json
+*.dem
+__pycache__/

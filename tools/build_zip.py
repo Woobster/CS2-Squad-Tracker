@@ -1,7 +1,7 @@
 """Build the release zip: python tools/build_zip.py [out_dir]
 
-Stages "CS2 Squad Tracker/" from the repo (app/, the launcher files, licenses/ and the
-git-ignored assets/wheels and assets/vendor), runs the privacy scan on exactly what will
+Stages "CS2 Squad Tracker/" from the repo (app/, the launcher files, licenses/, CS2 Scan by
+Wrasko in Cs2scan-main/, and the git-ignored assets/wheels and assets/vendor), runs the privacy scan on exactly what will
 ship, and refuses to write the zip when it finds anything.
 """
 import re
@@ -15,9 +15,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import privacy_scan  # noqa: E402
 
 TOP = "CS2 Squad Tracker"
-FILES = ("README.txt", "Start.bat", "bootstrap.ps1", "install_wheels.py")
-DIRS = {"app": "app", "licenses": "licenses", "assets/wheels": "wheels", "assets/vendor": "vendor"}
-IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache")
+FILES = ("README.txt", "Start.bat", "CS2 Scan.bat", "bootstrap.ps1", "install_wheels.py")
+DIRS = {"app": "app", "licenses": "licenses", "Cs2scan-main": "Cs2scan-main",
+        "assets/wheels": "wheels", "assets/vendor": "vendor"}
+# CS2 Scan writes its results next to itself: never ship a local scan's output
+IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache", ".gitignore", "results", "suspects",
+                                "cs2scan_report.html", "cs2scan_results.json", "config.json")
 
 
 def version(repo: Path) -> str:

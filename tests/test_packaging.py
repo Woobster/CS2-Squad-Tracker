@@ -88,6 +88,8 @@ def test_build_real_repo(tmp_path):
     names = zipfile.ZipFile(out).namelist()
     assert "CS2 Squad Tracker/Start.bat" in names
     assert "CS2 Squad Tracker/app/cs2tracker/static/welcome.js" in names
+    assert "CS2 Squad Tracker/CS2 Scan.bat" in names
+    assert "CS2 Squad Tracker/Cs2scan-main/cs2scan.py" in names
     assert any(n.startswith("CS2 Squad Tracker/wheels/") for n in names)
     for bad in ("tests/", "tools/", "seed/", ".pyc", "__pycache__", ".git", "docs/"):
         assert not any(bad in n for n in names), bad
@@ -97,8 +99,33 @@ def test_build_refuses_personal_data(tmp_path, monkeypatch):
     repo = tree(tmp_path / "repo", {"app/cs2tracker/x.py": f"ME = '{PLANTED_ID}'\n",
                                     "README.txt": "hi", "Start.bat": "", "bootstrap.ps1": "",
                                     "install_wheels.py": "", "licenses/a.txt": "",
+                                    "CS2 Scan.bat": "", "Cs2scan-main/cs2scan.py": "",
                                     "assets/wheels/w.whl": "", "assets/vendor/v.exe": ""})
     with pytest.raises(SystemExit) as e:
         build_zip.build(repo, tmp_path / "out", denylist=DENY)
     assert "x.py" in str(e.value)
     assert not (tmp_path / "out" / "CS2SquadTracker-v1.3.3.zip").exists()
+
+
+def test_cs2scan_bundled_without_scan_output(tmp_path):
+    repo = tree(tmp_path / "repo", {"app/cs2tracker/app.py": 'APP_VERSION = "1.3.3"\n', "README.txt": "hi",
+                                    "Start.bat": "", "CS2 Scan.bat": "", "bootstrap.ps1": "", "install_wheels.py": "",
+                                    "licenses/a.txt": "", "assets/wheels/w.whl": "", "assets/vendor/v.exe": "",
+                                    "Cs2scan-main/cs2scan.py": "", "Cs2scan-main/README.md": "Wrasko",
+                                    "Cs2scan-main/cs2scan_report.html": f"<p>{PLANTED_ID}</p>",
+                                    "Cs2scan-main/cs2scan_results.json": f'{{"me": "{PLANTED_ID}"}}',
+                                    "Cs2scan-main/config.json": f'{{"steam_id": "{PLANTED_ID}"}}',
+                                    "Cs2scan-main/results/a.txt": PLANTED_ID,
+                                    "Cs2scan-main/suspects/someone/a.txt": PLANTED_ID})
+    out = build_zip.build(repo, tmp_path / "out", denylist=DENY)
+    names = zipfile.ZipFile(out).namelist()
+    assert "CS2 Squad Tracker/Cs2scan-main/cs2scan.py" in names
+    assert "CS2 Squad Tracker/CS2 Scan.bat" in names
+    for bad in ("results/", "suspects/", "cs2scan_report", "cs2scan_results", "config.json"):
+        assert not any(bad in n for n in names), bad
+
+
+def test_cs2scan_credits_wrasko():
+    url = "https://wrasko.com/game/"
+    for f in ("README.txt", "README.md", "Cs2scan-main/README.md", "app/cs2tracker/static/index.html"):
+        assert url in (ROOT / f).read_text(encoding="utf-8"), f
