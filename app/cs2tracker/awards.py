@@ -60,7 +60,8 @@ _EPS = 1e-9
 # stats that are already rates (or session maxima): standout uses them as they are
 RATE_STATS = {"hs_pct", "accuracy", "adr", "kd", "cost_per_kill", "kd_side_gap",
               "clutch_win_pct", "opening_death_pct", "buy_streak_n", "played_share",
-              "rating", "avg_time_alive_s", "best_kill_streak"}
+              "rating", "avg_time_alive_s", "best_kill_streak",
+              "util_dmg_per_nade", "closest_m", "deaths_per_match"}
 
 
 # ---------------------------------------------------------------- session totals
@@ -148,6 +149,16 @@ def derive(t: dict) -> dict:
     else:
         t["nemesis"] = None
     t["nemesis_n"] = t["nemesis"]["n"] if t["nemesis"] else 0
+    # v1.3.4 roasts 21-35
+    thrown = g("nades_thrown") or {}
+    t["decoys_thrown"] = thrown.get("decoy", 0)
+    t["molotovs_thrown"] = thrown.get("molotov", 0)
+    t["he_molotov_thrown"] = thrown.get("he", 0) + t["molotovs_thrown"]
+    t["util_dmg_per_nade"] = _div(g("utility_dmg", 0), t["he_molotov_thrown"])
+    m = (g("closest") or {}).get("m")
+    t["closest_m"] = m if m is not None and m > 0 else None  # 0.0 = missing positions
+    t["deaths_per_match"] = _div(g("deaths", 0), g("matches", 0))
+    t["kills_minus_survived"] = g("kills", 0) - g("rounds_survived", 0)
     return t
 
 
