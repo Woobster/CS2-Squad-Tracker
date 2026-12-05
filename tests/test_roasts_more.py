@@ -147,3 +147,10 @@ def test_sparse_totals_no_crash():
     sparse = {1: awards.derive({"matches": 1, "rounds_played": 24}),
               2: awards.derive({"matches": 1, "rounds_played": 24})}
     assert isinstance(roasts.candidates(sparse, {1: 1, 2: 1}, 1, {}), list)
+
+
+def test_zero_distance_closest_is_not_a_roast():
+    # missing positions can record a 0.0 m kill; that's bad data, not a hug
+    t = tot(closest={"m": 0.0, "weapon": "ak47", "round": 3})
+    assert t["closest_m"] is None
+    assert by_id(cands(t), 31) is None

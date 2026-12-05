@@ -155,7 +155,8 @@ def derive(t: dict) -> dict:
     t["molotovs_thrown"] = thrown.get("molotov", 0)
     t["he_molotov_thrown"] = thrown.get("he", 0) + t["molotovs_thrown"]
     t["util_dmg_per_nade"] = _div(g("utility_dmg", 0), t["he_molotov_thrown"])
-    t["closest_m"] = (g("closest") or {}).get("m")
+    m = (g("closest") or {}).get("m")
+    t["closest_m"] = m if m is not None and m > 0 else None  # 0.0 = missing positions
     t["deaths_per_match"] = _div(g("deaths", 0), g("matches", 0))
     t["kills_minus_survived"] = g("kills", 0) - g("rounds_survived", 0)
     return t
