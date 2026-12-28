@@ -33,6 +33,19 @@ After that, the more you play with the tracker running, the more it
 knows: every new match is fetched and read automatically.
 
 
+WHAT'S NEW IN V1.3.5
+--------------------
+- Clip-worthy plays: after every new match your best rounds, and those
+  of your friends on your team, get a score from 0 to 100. From 60 you
+  get a Windows notification; click it to open the match. Settings has
+  the score limit, on/off switches and a test button.
+- Open a match on the Matches tab to see its best plays and why they
+  scored what they did.
+- Settings, "Rescore saved matches" scores your older matches too and
+  shows your top 10. It never sends notifications.
+- Demos with a clip-worthy play are never deleted automatically.
+
+
 WHAT'S NEW IN V1.3.4
 --------------------
 - 15 new roasts: team kills, decoys, molotovs, tasers, no-scopes, ninja

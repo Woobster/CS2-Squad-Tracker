@@ -3,13 +3,14 @@
 A demo is deleted only when its match's event bundle is in the current format,
 reads back as this match and the stats can be computed from it, the match started more than `days` ago, and the file is
 the match's recorded demo_path inside one of the allowed folders (the replays
-folder and the app's own imported folder). Nothing else is ever touched.
+folder and the app's own imported folder). A match with a clip-worthy play, the owner's
+or a friend's, keeps its demo (clips.keeps_demo). Nothing else is ever touched.
 """
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from cs2tracker import db, importer
+from cs2tracker import clips, db, importer
 from cs2tracker.demo import stats_from_bundle
 from cs2tracker.events import EVENTS_FORMAT, read_bundle
 from cs2tracker.reparse import bundle_expect
@@ -68,6 +69,8 @@ def delete_old_demos(conn: sqlite3.Connection, days: int | None, events_dir, all
             stats_from_bundle(bundle)
         except Exception:
             continue
+        if clips.keeps_demo(conn, mid, Path(events_dir)):
+            continue
         info = importer._info_path(path)
         try:
             size = path.stat().st_size
@@ -86,6 +89,7 @@ def delete_old_demos(conn: sqlite3.Connection, days: int | None, events_dir, all
             pass
         conn.execute("UPDATE match SET demo_path=NULL WHERE id=?", (mid,))
         conn.commit()
+        clips.demo_deleted(conn, mid, Path(events_dir))
     return files, freed
 
 

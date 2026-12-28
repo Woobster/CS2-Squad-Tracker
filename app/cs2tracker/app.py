@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, field_validator
 
-from cs2tracker import (dashboard, db, history, importer, records, reparse, retention, rivals, routes_groups,
+from cs2tracker import (clips, dashboard, db, history, importer, notify, records, reparse, retention, rivals, routes_groups,
                         routes_matches, routes_people, owner, sharecode, steamid, steam_history, steam_paths, steam_sync)
 from cs2tracker.context import (NO_OWNER, STEAM_ID_RE, Ctx, NoOwner, default_boiler_cmd,
                                 owner_required)
@@ -26,7 +26,7 @@ from cs2tracker.funstats import FUN_FORMAT
 from cs2tracker.jobs import Job, JobRunner
 from cs2tracker.serialize import jsonable
 
-APP_VERSION = "1.3.4"
+APP_VERSION = "1.3.5"
 STATIC = Path(__file__).resolve().parent / "static"
 ALLOWED_SUFFIXES = (".dem", ".zip", ".gz", ".bz2")
 BUSY = "Busy importing — try again when the current job finishes."
@@ -42,6 +42,7 @@ SECRET_KEYS = ("steam_api_key", "match_auth_code")
 STEAM_HISTORY_MAX = 20 * 1024 * 1024
 STEAM_HISTORY_TOO_BIG = "That file is too big for a Steam match history (max 20 MB)."
 BAD_RIVALS_MIN = "Rivals minimum games must be between 2 and 10."
+BAD_CLIP_THRESHOLD = "The clip-worthy score must be between 1 and 100."
 NO_RIVAL = "no such rival"
 
 
@@ -70,6 +71,9 @@ class SettingsIn(BaseModel):
     auto_update: bool | None = None
     demo_retention_days: int | None = None  # null = never; only applied when sent
     rivals_min_games: int | None = None     # 2-10; omitted keeps
+    clip_threshold: int | None = None       # 1-100; omitted keeps
+    clip_notify: bool | None = None
+    clip_notify_friends: bool | None = None
 
     @field_validator("me_steam_id")
     @classmethod
@@ -146,9 +150,12 @@ def create_app(data_dir: Path, *, parse=parse_demo, boiler_cmd: list[str] | None
     data_dir.mkdir(parents=True, exist_ok=True)
     ctx = Ctx(data_dir, parse, boiler_cmd if boiler_cmd is not None else default_boiler_cmd(),
               JobRunner(), extract)
+    ctx.notifier = notify.notifier(lambda: ctx.base_url)
+    clips.log_to_file(data_dir)
     with ctx.db() as conn:
         owner.resolve(conn)
         records.backfill(conn)
+        clips.start_announcing(conn)
         startup_retention(ctx, conn)
 
     app = FastAPI(title="CS2 Squad Tracker")
@@ -182,7 +189,11 @@ def create_app(data_dir: Path, *, parse=parse_demo, boiler_cmd: list[str] | None
                     "auto_update": auto_update_on(conn),
                     "demo_retention_days": retention.parse_days(s["demo_retention_days"]),
                     "rivals_min_games": rivals.min_games(conn),
-                    "disk": retention.disk_summary(conn, ctx.events_dir)}
+                    "clip_threshold": clips.threshold(conn),
+                    "clip_notify": clips.notify_on(conn),
+                    "clip_notify_friends": clips.friends_on(conn),
+                    "disk": {**retention.disk_summary(conn, ctx.events_dir),
+                             **clips.kept_summary(conn, ctx.events_dir)}}
 
     def delete_setting(conn, key: str) -> None:
         conn.execute("DELETE FROM settings WHERE key=?", (key,))
@@ -250,7 +261,15 @@ def create_app(data_dir: Path, *, parse=parse_demo, boiler_cmd: list[str] | None
             raise HTTPException(400, BAD_RETENTION)
         if body.rivals_min_games is not None and body.rivals_min_games not in rivals.MIN_GAMES_RANGE:
             raise HTTPException(400, BAD_RIVALS_MIN)
+        if body.clip_threshold is not None and not 1 <= body.clip_threshold <= 100:
+            raise HTTPException(400, BAD_CLIP_THRESHOLD)
         with ctx.db() as conn:
+            if body.clip_threshold is not None:
+                db.set_setting(conn, clips.THRESHOLD_KEY, str(body.clip_threshold))
+            for key, on in ((clips.NOTIFY_KEY, body.clip_notify),
+                            (clips.FRIENDS_KEY, body.clip_notify_friends)):
+                if on is not None:
+                    db.set_setting(conn, key, "1" if on else "0")
             if body.rivals_min_games is not None:
                 db.set_setting(conn, rivals.MIN_GAMES_KEY, str(body.rivals_min_games))
             if body.me_steam_id is not None:
@@ -336,8 +355,11 @@ def create_app(data_dir: Path, *, parse=parse_demo, boiler_cmd: list[str] | None
             def progress(stage: str, done: int, total: int) -> None:
                 job.stage, job.done, job.total = stage, done, total
             with ctx.db() as conn:
-                report = steam_sync.update(conn, ctx.job_settings(conn), progress, parse=ctx.parse,
-                                           extract=ctx.extract)
+                me = ctx.me(conn)
+                report = steam_sync.update(
+                    conn, ctx.job_settings(conn), progress, parse=ctx.parse, extract=ctx.extract,
+                    on_match=lambda mid: clips.announce(conn, mid, me, ctx.events_dir,
+                                                        ctx.notifier))
             job.results = jsonable(report.imported)
             rep = jsonable(report)
             # the exact texts for the flags, so the page doesn't keep its own copies
@@ -509,7 +531,27 @@ def create_app(data_dir: Path, *, parse=parse_demo, boiler_cmd: list[str] | None
                 raise HTTPException(404, "no such match")
             db.backup(conn, ctx.backups_dir)
             db.delete_match(conn, match_id, ctx.events_dir)
+            clips.remove(ctx.events_dir, match_id)
         return {"deleted": match_id}
+
+    @app.post("/api/clips/rescore", dependencies=[need_owner])
+    def rescore_clips():
+        """Score every saved match again (never notifies), then report the top 10."""
+        def run(job: Job) -> None:
+            def progress(done: int, total: int) -> None:
+                job.done, job.total = done, total
+            with ctx.db() as conn:
+                me = ctx.me(conn)
+                rep = clips.rescore_all(conn, me, ctx.events_dir, progress)
+                job.report = {**rep, "top": clips.top(conn, me, ctx.events_dir)}
+        job_id = ctx.runner.submit_if_idle("clips", run)
+        if job_id is None:
+            raise HTTPException(409, BUSY)
+        return {"job_id": job_id}
+
+    @app.post("/api/clips/test-notification")
+    def test_notification():
+        return {"ok": notify.show_test(ctx.base_url)}
 
     @app.get("/api/about")
     def about():

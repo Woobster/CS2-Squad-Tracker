@@ -454,9 +454,11 @@ def _work_queue(conn: sqlite3.Connection, settings: dict, report: UpdateReport, 
 def update(conn: sqlite3.Connection, settings: dict, on_progress: Callable[[str, int, int], None] | None = None,
            *, opener=urllib.request.urlopen, parse=parse_demo, extract=extract_events,
            fetch_one=fetch_match, fetch_list=None, cs2_running=cs2_running,
-           free_bytes=_free_bytes, sleep=time.sleep, now=_utcnow) -> UpdateReport:
+           free_bytes=_free_bytes, sleep=time.sleep, now=_utcnow,
+           on_match: Callable[[int], None] | None = None) -> UpdateReport:
     """History chain → pending queue (one match at a time) → last-8 fetch and folder
-    scan → demo retention. Everything outside the process is injectable for tests."""
+    scan → demo retention. on_match(match_id) is called for every match that got its demo.
+    Everything outside the process is injectable for tests."""
     def progress(stage: str, done: int, total: int) -> None:
         if on_progress:
             on_progress(stage, done, total)
@@ -496,12 +498,17 @@ def update(conn: sqlite3.Connection, settings: dict, on_progress: Callable[[str,
             db.backup(conn, Path(settings["backups_dir"]))
             backed_up = True
 
+    def announce(res: ImportResult) -> None:
+        if on_match and res.match_id is not None and res.status in ("added", "attached"):
+            on_match(res.match_id)
+
     def import_one(path: Path) -> ImportResult:
         progress("import", 0, 1)
         res = importer.import_file(conn, path, me, parse=parse, now=None,
                                    before_write=backup_once, events_dir=events_dir,
                                    extract=extract)
         report.imported.append(res)
+        announce(res)
         progress("import", 1, 1)
         return res
 
@@ -565,9 +572,13 @@ def update(conn: sqlite3.Connection, settings: dict, on_progress: Callable[[str,
         if not paths:
             return
         offset = base
+
+        def on_progress(done: int, _total: int, res: ImportResult) -> None:
+            announce(res)
+            progress("import", offset + done, total)
         report.imported += importer.import_batch(
             conn, paths, me, Path(settings["backups_dir"]),
-            on_progress=lambda done, _t, _r: progress("import", offset + done, total),
+            on_progress=on_progress,
             parse=parse, now=now_fn, events_dir=events_dir, extract=extract)
         base += len(paths)
 

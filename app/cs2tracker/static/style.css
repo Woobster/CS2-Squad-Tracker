@@ -605,3 +605,14 @@ ol.mates li { gap: 6px; }
 #view-dashboard .heat th { position: static; font-size: 11.5px; padding: 2px 4px; }
 #view-dashboard details summary { cursor: pointer; color: var(--ink-2); font-size: 13px; margin-top: 8px; }
 #dash-tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--sand); border-radius: 6px; padding: 6px 9px; font-size: 12.5px; z-index: 20; display: none; max-width: 280px; line-height: 1.4; }
+
+/* clip-worthy plays */
+.clip-plays:not(:empty) { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--sand-hi); }
+.clip-plays p { margin: 2px 0 6px; font-size: 14px; }
+.clip-plays .clip-warn { color: var(--bad); font-weight: 600; }
+.clip-play { border-top: 1px solid var(--line); padding: 5px 0; }
+.clip-play summary { cursor: pointer; }
+.clip-play ul { margin: 0; padding-left: 20px; font-size: 14px; }
+.clip-score { display: inline-block; min-width: 2.2em; }
+.clip-play.flagged .clip-score { color: var(--ct); }
+.clip-tag { margin-left: 8px; padding: 1px 7px; border-radius: 6px; background: var(--ct); color: #fff; font-size: 12px; }

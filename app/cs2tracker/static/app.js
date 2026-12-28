@@ -228,6 +228,7 @@ function jobLabel(job) {
   if (job.stage && STAGE_TEXT[job.stage]) return STAGE_TEXT[job.stage](job.done, job.total);
   if (job.kind === "reparse") return job.total ? `Re-reading demos — ${job.done} of ${job.total}` : "Re-reading demos…";
   if (job.kind === "import") return job.total ? `Reading demos — ${job.done} of ${job.total}` : "Reading demos…";
+  if (job.kind === "clips") return job.total ? `Scoring matches — ${job.done} of ${job.total}` : "Scoring matches…";
   if (job.kind === "steam_history") return job.total ? `Importing Steam matches — ${job.done} of ${job.total}` : "Importing Steam matches…";
   return "Starting…";
 }
@@ -270,6 +271,7 @@ function setBusy(busy) {
   $("#file-input").disabled = busy;
   $("#reparse-btn").disabled = busy;
   $("#steam-import-btn").disabled = busy;
+  $("#clips-rescore-btn").disabled = busy;
   for (const b of document.querySelectorAll(".reparse-now")) b.disabled = busy;
 }
 
@@ -636,8 +638,37 @@ function matchDetail({ match: m, players }) {
             h("td", {}, p.kills_summary.fav_weapon || "–"));
         }))));
   };
-  return h("div.match-detail", {}, meta, team("mine", "My team"), team("enemy", "Enemy team"),
+  return h("div.match-detail", {}, meta, clipPlays(m), team("mine", "My team"), team("enemy", "Enemy team"),
     deleteMatchControls(m));
+}
+
+const DEMO_NOTE = {
+  kept: "Demo kept: automatic clean-up skips it.",
+  on_disk: "Demo on disk.",
+  gone: "The demo is no longer on disk.",
+};
+
+function clipDemoNote(d) {
+  if (d.demo === "deletes") return `The demo will be deleted by automatic clean-up after ${fmtDate(d.delete_on, false)}.`;
+  return DEMO_NOTE[d.demo] || "";
+}
+
+/** A match's scored plays, best first. Empty when there are none. */
+function clipPlays(m) {
+  const box = h("div.clip-plays", {});
+  if (m.source !== "demo" && m.source !== "both") return box;
+  api("GET", `/api/matches/${m.id}/clips`).then((d) => {
+    if (!d.plays.length) return;
+    clear(box, h("h3", {}, "Best plays"),
+      h("p.muted", { class: d.demo === "deletes" ? "clip-warn" : null }, clipDemoNote(d)),
+      d.plays.map((p) => h(`details.clip-play${p.flagged ? ".flagged" : ""}`, {},
+        h("summary", {}, h("b.clip-score", {}, p.score),
+          h("span", {}, `${p.mine ? "" : `${p.player_name}: `}${p.label}, round ${p.round}`),
+          p.flagged ? h("span.clip-tag", {}, "Clip-worthy") : null),
+        h("p", {}, `Play score ${p.play_score}, watch score ${p.watch_score}. Tick ${p.kills[0].tick} to ${p.kills[p.kills.length - 1].tick}.`),
+        h("ul", {}, p.reasons.map((r) => h("li", {}, `${r.score === "play" ? "Play" : "Watch"} ${r.points > 0 ? "+" : ""}${r.points}: ${r.text}`))))));
+  }).catch((e) => clear(box, h("p.status.error", {}, `Couldn't load the best plays: ${e.message}`)));
+  return box;
 }
 
 /** "Delete match" with a confirm step inside the page (no window.confirm). */
@@ -1944,6 +1975,7 @@ async function renderSettings() {
     form.me_steam_id.value = s.me_steam_id || "";
     form.replays_dir.value = s.replays_dir || "";
     renderHistorySettings(s);
+    renderClipSettings(s);
     $("#rivals-min-input").value = String(s.rivals_min_games ?? 2);
     $("#about-data-dir").textContent = about.data_dir || "–";
     $("#about-parser").textContent = about.parser_version;
@@ -1976,7 +2008,8 @@ function renderHistorySettings(s) {
   $("#retention-select").value = s.demo_retention_days ? String(s.demo_retention_days) : "";
   $("#auto-update-check").checked = !!s.auto_update;
   const d = s.disk || { demos: 0, demo_bytes: 0, bundles: 0, bundle_bytes: 0 };
-  $("#disk-summary").textContent = `Demos on disk: ${d.demos} (${fmtGB(d.demo_bytes)}) · Event files: ${d.bundles} (${fmtMB(d.bundle_bytes)})`;
+  $("#disk-summary").textContent = `Demos on disk: ${d.demos} (${fmtGB(d.demo_bytes)}) · Event files: ${d.bundles} (${fmtMB(d.bundle_bytes)})` +
+    (d.kept_demos ? ` · Kept for clip-worthy plays: ${d.kept_demos} (${fmtGB(d.kept_demo_bytes)})` : "");
 }
 
 /** The typed (unsaved) history values; empty ones are left out so the saved value stays. */
@@ -2073,6 +2106,7 @@ function initSettings() {
   });
   $("#steam-import-form").addEventListener("submit", (e) => { e.preventDefault(); importSteamHistory(); });
   $("#rivals-min-input").addEventListener("change", saveRivalsMin);
+  initClipSettings();
   $("#reparse-btn").addEventListener("click", () => {
     if (state.jobRunning) return;
     if (!confirmReparse()) return;
@@ -2117,6 +2151,73 @@ async function importSteamHistory() {
     wrap.hidden = true;
     setBusy(false);
   }
+}
+
+function renderClipSettings(s) {
+  $("#clip-notify-check").checked = !!s.clip_notify;
+  $("#clip-friends-check").checked = !!s.clip_notify_friends;
+  $("#clip-friends-check").disabled = !s.clip_notify;
+  $("#clip-threshold-input").value = String(s.clip_threshold ?? 60);
+}
+
+async function saveClipSetting(body) {
+  const st = $("#clips-status");
+  try {
+    state.settings = await api("PUT", "/api/settings", body);
+    renderClipSettings(state.settings);
+    renderHistorySettings(state.settings);
+    status(st, "Saved.");
+  } catch (err) { status(st, err.message, true); }
+}
+
+/** Scores every saved match again (without notifying) and lists my 10 best plays. */
+async function rescoreClips() {
+  if (state.jobRunning) return;
+  const st = $("#clips-status");
+  const wrap = $("#clips-progress");
+  status(st, "");
+  setBusy(true);
+  try {
+    const { job_id } = await api("POST", "/api/clips/rescore");
+    const job = await pollJob(job_id, (j) => showProgress(wrap, $("#clips-stage"), $("#clips-fill"), j));
+    if (job.state === "error") { status(st, job.error || "Scoring failed.", true); return; }
+    const rep = job.report;
+    const failed = rep.failed.length;
+    status(st, `Scored ${rep.scored} match${rep.scored === 1 ? "" : "es"}.` +
+      (failed ? ` ${failed} couldn't be scored.` : ""), failed > 0);
+    clear($("#clips-top"), rep.top.length ? h("h3", {}, "Your top 10") : null,
+      h("ol", {}, rep.top.map((c) => h("li", {}, h("b", {}, c.score), " ",
+        h("a", { href: `#matches/${c.match_id}` }, `${c.title}, round ${c.round}`),
+        ` (${fmtDate(c.date, false)})`))));
+  } catch (err) {
+    status(st, err.message, true);
+  } finally {
+    wrap.hidden = true;
+    setBusy(false);
+  }
+}
+
+function initClipSettings() {
+  $("#clip-notify-check").addEventListener("change", (e) => saveClipSetting({ clip_notify: e.target.checked }));
+  $("#clip-friends-check").addEventListener("change", (e) => saveClipSetting({ clip_notify_friends: e.target.checked }));
+  $("#clip-threshold-input").addEventListener("change", (e) => {
+    const n = Number(e.target.value);
+    if (!Number.isInteger(n) || n < 1 || n > 100) {
+      status($("#clips-status"), "The clip-worthy score must be between 1 and 100.", true);
+      return;
+    }
+    saveClipSetting({ clip_threshold: n });
+  });
+  $("#clips-rescore-btn").addEventListener("click", rescoreClips);
+  $("#clips-test-btn").addEventListener("click", async (e) => {
+    e.target.disabled = true;
+    try {
+      const { ok } = await api("POST", "/api/clips/test-notification");
+      status($("#clips-status"), ok ? "Sent. If nothing showed up, check Windows' notification settings and Do not disturb."
+        : "Windows couldn't show it. The reason is in logs\\clips.log in the data folder.", !ok);
+    } catch (err) { status($("#clips-status"), err.message, true); }
+    e.target.disabled = false;
+  });
 }
 
 async function saveRivalsMin() {

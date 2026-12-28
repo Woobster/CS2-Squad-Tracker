@@ -276,7 +276,7 @@
           <option value="30">after 30 days</option>
           <option value="90">after 90 days</option>
         </select>
-        <span class="help">The stats and the small event file of each match are kept, so the match stays complete in the app.</span>
+        <span class="help">The stats and the small event file of each match are kept, so the match stays complete in the app. Demos with a clip-worthy play are never deleted automatically.</span>
       </label>
       <p id="disk-summary">Demos on disk: …</p>
       <label class="check"><input type="checkbox" id="auto-update-check"> <span>Update automatically</span></label>
@@ -296,6 +296,26 @@
       </div>
       <p class="status" id="steam-import-status" role="status"></p>
     </form>
+    <div class="panel settings-form" id="clips-box">
+      <h2>Clip-worthy plays</h2>
+      <label class="check"><input type="checkbox" id="clip-notify-check"> <span>Notify me when a new match has a clip-worthy play</span></label>
+      <label class="check"><input type="checkbox" id="clip-friends-check"> <span>Also for my friends' plays</span></label>
+      <p class="help">Friends are the people on your People tab, when they're on your team. New matches are only fetched while this page is open.</p>
+      <label>Clip-worthy from score
+        <input type="number" id="clip-threshold-input" min="1" max="100" step="1" inputmode="numeric">
+        <span class="help">1–100. A lower number means more notifications, and more demos kept on disk.</span>
+      </label>
+      <div class="row">
+        <button type="button" class="btn" id="clips-rescore-btn">Rescore saved matches</button>
+        <button type="button" class="btn-quiet" id="clips-test-btn">Test notification</button>
+      </div>
+      <div id="clips-progress" class="progress" hidden>
+        <div class="progress-label" id="clips-stage"></div>
+        <div class="progress-track"><div class="progress-fill" id="clips-fill"></div></div>
+      </div>
+      <p class="status" id="clips-status" role="status"></p>
+      <div id="clips-top"></div>
+    </div>
     <div class="panel settings-form" id="rivals-box">
       <h2>Rivals</h2>
       <label>Rivals: minimum games

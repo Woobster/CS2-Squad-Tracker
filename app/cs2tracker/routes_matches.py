@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from cs2tracker import db, stats
+from cs2tracker import clips, db, retention, stats
 from cs2tracker.context import Ctx, owner_required
 from cs2tracker.serialize import jsonable, steam_url
 
@@ -116,6 +116,14 @@ def build(ctx: Ctx) -> APIRouter:
                                     "kills": 0, "headshots": 0, "wallbangs": 0, "weapons": {},
                                     "fav_weapon": "-"})})
             return jsonable({"match": m, "players": players})
+
+    @r.get("/api/matches/{match_id}/clips", dependencies=[need_owner])
+    def match_clips(match_id: int):
+        with ctx.db() as conn:
+            if db.get_match(conn, match_id) is None:
+                raise HTTPException(404, "no such match")
+            days = retention.parse_days(db.get_setting(conn, "demo_retention_days"))
+            return clips.match_view(conn, match_id, ctx.me(conn), ctx.events_dir, days)
 
     @r.get("/api/recurring", dependencies=[need_owner])
     def recurring():
