@@ -40,7 +40,7 @@ WHAT'S NEW IN V1.3.5
   get a Windows notification; click it to open the match. Settings has
   the score limit, on/off switches and a test button.
 - Open a match on the Matches tab to see its best plays and why they
-  scored what they did.
+  scored what they did: Banger (80+), Strong (60+) or Solid (40+).
 - Settings, "Rescore saved matches" scores your older matches too and
   shows your top 10. It never sends notifications.
 - Demos with a clip-worthy play are never deleted automatically.

@@ -65,6 +65,22 @@ def test_low_health_and_special_kills():
     assert (s.play - base.play, s.watch - base.watch) == (12, 10)
 
 
+def test_bonuses_count_once_each():
+    base = score(play([0, 20]))
+    for f in ("opening", "trade", "eco"):
+        for flags in ([{f}, set()], [{f}, {f}]):
+            s = score(play([0, 20], flags))
+            assert (s.play - base.play, s.watch - base.watch) == (5, 0)
+    s = score(play([0, 20], defused=True))
+    assert (s.play - base.play, s.watch - base.watch) == (5, 0)
+
+
+@pytest.mark.parametrize("n,name", [(100, "Banger"), (80, "Banger"), (79, "Strong"), (60, "Strong"),
+                                    (59, "Solid"), (40, "Solid"), (39, "Standard"), (0, "Standard")])
+def test_tiers(n, name):
+    assert clips.tier(n) == name
+
+
 def test_scores_stay_within_0_and_100():
     top = score(play([0, 1, 2, 3, 4], [{"headshot", "noscope"}] * 5, clutch=5, health=1,
                      ended_round=True))
@@ -135,7 +151,7 @@ def test_play_details():
     (c,) = mine(bundle(K3, damage=[(1, 15, ME, 40), (1, 21, ME, 12), (1, 60, ME, 3)]))
     assert (c["round"], c["title"], c["label"], c["clutch_size"]) == (1, "3K on Nuke", "3K", None)
     assert c["health_at_last_kill"] == 12 and not c["ended_round"]
-    assert c["kills"][0] == {"tick": 1000 + 20 * S, "weapon": "ak47", "flags": ["headshot"],
+    assert c["kills"][0] == {"tick": 1000 + 20 * S, "weapon": "ak47", "flags": ["headshot", "opening"],
                              "victim": {"steam_id": ENEMY[0], "name": "p20"}}
 
 
@@ -155,7 +171,42 @@ def test_flags_from_the_event_file():
                 (1, 22, ME, ENEMY[2], {"weapon": "awp", "noscope": True, "penetrated": 1,
                                        "thrusmoke": True, "attackerblind": True})])
     assert [k["flags"] for k in mine(b)[0]["kills"]] == [
-        ["zeus"], ["in_air", "knife"], ["blind", "noscope", "smoke", "wallbang"]]
+        ["opening", "zeus"], ["in_air", "knife"], ["blind", "noscope", "smoke", "wallbang"]]
+
+
+def flags_of(b):
+    return [k["flags"] for k in mine(b)[0]["kills"]]
+
+
+def test_opening_kill_is_the_rounds_first():
+    assert flags_of(bundle([(1, 15, PAL, ENEMY[4], {})] + K3))[0] == ["headshot"]
+
+
+def test_trade_within_two_seconds_of_a_teammates_death():
+    die = lambda s: [(1, s, ENEMY[0], PAL, {})]  # noqa: E731
+    assert "trade" in flags_of(bundle(die(18) + K3))[0]
+    assert "trade" not in flags_of(bundle(die(17.9) + K3))[0]
+    assert "trade" not in flags_of(bundle([(1, 19, ENEMY[4], PAL, {})] + K3))[0]   # another killer
+
+
+def test_eco_kill_needs_a_pistol_and_a_rifle_in_hand():
+    def go(weapon, held, at=19.5):
+        b = bundle([(1, 20 + i, ME, ENEMY[i], {"weapon": weapon}) for i in range(3)])
+        b.tables["positions"] = {"tick": [1000 + int(at * S)], "steamid": [ENEMY[0]],
+                                 "active_weapon_name": [held]}
+        return "eco" in flags_of(b)[0]
+    assert go("deagle", "AK-47") and go("usp_silencer", "AWP")
+    assert not go("ak47", "AK-47") and not go("deagle", "MP9") and not go("deagle", "AK-47", 15)
+    assert "eco" not in flags_of(bundle(K3))[0]          # no positions in the event file
+
+
+def test_defuse_counts_only_with_an_enemy_alive():
+    def go(kills, who=ME, event="bomb_defused"):
+        b = bundle(kills)
+        b.tables["bomb"] = {"event": [event], "tick": [1000 + 50 * S], "user_steamid": [who]}
+        return mine(b)[0]["defused_under_pressure"]
+    assert go(K3) and not go(K3, PAL) and not go(K3, event="bomb_planted")
+    assert not go(K3 + [(1, 30 + i, PAL, ENEMY[3 + i], {}) for i in range(2)])
 
 
 def mates_die(n=4):

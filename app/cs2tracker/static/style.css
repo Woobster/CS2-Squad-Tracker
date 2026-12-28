@@ -615,4 +615,5 @@ ol.mates li { gap: 6px; }
 .clip-play ul { margin: 0; padding-left: 20px; font-size: 14px; }
 .clip-score { display: inline-block; min-width: 2.2em; }
 .clip-play.flagged .clip-score { color: var(--ct); }
+.clip-tier { margin-left: 8px; font-size: 14px; }
 .clip-tag { margin-left: 8px; padding: 1px 7px; border-radius: 6px; background: var(--ct); color: #fff; font-size: 12px; }

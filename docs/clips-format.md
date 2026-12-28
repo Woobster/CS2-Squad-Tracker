@@ -28,11 +28,15 @@ Each play:
 | `round` | Round number, from 1. |
 | `title`, `label` | `3K on Nuke`, `3K`. |
 | `score`, `play_score`, `watch_score` | 0–100. `score` is the average of the other two, rounded. |
+| `tier` | `Banger` (80+), `Strong` (60–79), `Solid` (40–59) or `Standard`. |
 | `reasons` | List of `{score: "play" or "watch", points, text}`. |
 | `clutch_size` | N of a won 1vN (2 or more), else null. |
 | `health_at_last_kill` | 0–100; 0 = already dead (a grenade kill, for example). |
 | `ended_round` | The last kill ended the round. |
+| `defused_under_pressure` | Defused the bomb with an enemy alive. |
 | `round_start_tick`, `round_end_tick` | The round's bounds. A kill can be slightly after the end. |
 | `kills` | In order: `tick`, `weapon`, `victim` `{steam_id, name}` and `flags`. |
 
-Flags: `headshot`, `noscope`, `wallbang`, `smoke`, `blind`, `in_air`, `knife`, `zeus`.
+Flags: `headshot`, `noscope`, `wallbang`, `smoke`, `blind`, `in_air`, `knife`, `zeus`,
+`opening` (the round's first kill), `trade` (killed a teammate's killer within 2 seconds), `eco`
+(pistol kill on someone holding a rifle or sniper; the victim's weapon is sampled once a second).

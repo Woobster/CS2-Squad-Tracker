@@ -664,6 +664,7 @@ function clipPlays(m) {
       d.plays.map((p) => h(`details.clip-play${p.flagged ? ".flagged" : ""}`, {},
         h("summary", {}, h("b.clip-score", {}, p.score),
           h("span", {}, `${p.mine ? "" : `${p.player_name}: `}${p.label}, round ${p.round}`),
+          h("span.muted.clip-tier", {}, p.tier),
           p.flagged ? h("span.clip-tag", {}, "Clip-worthy") : null),
         h("p", {}, `Play score ${p.play_score}, watch score ${p.watch_score}. Tick ${p.kills[0].tick} to ${p.kills[p.kills.length - 1].tick}.`),
         h("ul", {}, p.reasons.map((r) => h("li", {}, `${r.score === "play" ? "Play" : "Watch"} ${r.points > 0 ? "+" : ""}${r.points}: ${r.text}`))))));
@@ -2186,7 +2187,7 @@ async function rescoreClips() {
     status(st, `Scored ${rep.scored} match${rep.scored === 1 ? "" : "es"}.` +
       (failed ? ` ${failed} couldn't be scored.` : ""), failed > 0);
     clear($("#clips-top"), rep.top.length ? h("h3", {}, "Your top 10") : null,
-      h("ol", {}, rep.top.map((c) => h("li", {}, h("b", {}, c.score), " ",
+      h("ol", {}, rep.top.map((c) => h("li", {}, h("b", {}, c.score), ` ${c.tier}: `,
         h("a", { href: `#matches/${c.match_id}` }, `${c.title}, round ${c.round}`),
         ` (${fmtDate(c.date, false)})`))));
   } catch (err) {

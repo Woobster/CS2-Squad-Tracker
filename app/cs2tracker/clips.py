@@ -45,6 +45,12 @@ SCORING = {
         "special": 6,                               # per kill with any of SPECIAL_FLAGS
         "low_health": 8,
         "ended_round": 5,
+        # once per play each:
+        "opening": 5,                               # the round's first kill
+        "trade": 5,                                 # killed a teammate's killer within trade_s
+        "trade_s": 2,
+        "eco": 5,                                   # pistol kill on someone holding a rifle
+        "defuse": 5,                                # defused with an enemy still alive
     },
     "watch": {
         "start": 50,
@@ -58,6 +64,7 @@ SCORING = {
         "style": 10,                                # any STYLE_FLAGS kill
     },
     "low_health_max": 20,
+    "tiers": [[80, "Banger"], [60, "Strong"], [40, "Solid"], [0, "Standard"]],
 }
 THRESHOLD_DEFAULT = 60
 
@@ -66,6 +73,8 @@ STYLE_FLAGS = frozenset({"knife", "zeus", "noscope"})
 TWO_KILL_FLAGS = frozenset({"noscope", "wallbang", "smoke", "knife", "zeus"})
 FLAG_COLS = (("headshot", "headshot"), ("noscope", "noscope"), ("wallbang", "penetrated"),
              ("smoke", "thrusmoke"), ("blind", "attackerblind"), ("in_air", "attackerinair"))
+RIFLES = frozenset({"AK-47", "M4A4", "M4A1-S", "AUG", "SG 553", "AWP", "SCAR-20", "G3SG1"})
+HELD_MAX_S = 1.5       # what a victim held is sampled once a second; older than this: unknown
 END_REASONS = frozenset({"t_killed", "ct_killed"})   # the round ended with a wiped-out team
 END_TICKS = 2                                        # last kill to round end, at most
 
@@ -90,6 +99,7 @@ class Play:
     clutch: int = 0             # N of a won 1vN (N >= 2), else 0
     health: int | None = 100    # at the last kill; 0 = already dead
     ended_round: bool = False
+    defused: bool = False       # defused the bomb with an enemy alive
     tick_rate: int = 64
 
 
@@ -131,6 +141,10 @@ def score(p: Play) -> Score:
     low_text = f"{p.health} health at the last kill"
     give("play", pl["low_health"] * low, low_text)
     give("play", pl["ended_round"] * p.ended_round, "last kill ended the round")
+    for flag, text in (("opening", "opening kill"), ("eco", "pistol against a rifle"),
+                       ("trade", f"traded a teammate within {pl['trade_s']} seconds")):
+        give("play", pl[flag] * any(flag in f for f in p.flags), text)
+    give("play", pl["defuse"] * p.defused, "defused with an enemy alive")
 
     give("watch", wa["start"], "starting score")
     if n >= 2:
@@ -157,6 +171,10 @@ def is_candidate(p: Play) -> bool:
         n == 2 and any(f & TWO_KILL_FLAGS for f in p.flags))
 
 
+def tier(final: int) -> str:
+    return next(name for low, name in SCORING["tiers"] if final >= low)
+
+
 def map_name(m: str | None) -> str:
     s = (m or "?").split("_", 1)[-1] if (m or "").startswith(("de_", "cs_", "ar_")) else m or "?"
     return s[:1].upper() + s[1:]
@@ -169,6 +187,32 @@ def label(kills: int, clutch: int) -> str:
 
 
 # ------------------------------------------------------------------ plays from an event file
+
+def _held(tables: dict, victims: set[str]) -> dict[str, list[tuple[int, str]]]:
+    """{steam_id: [(tick, weapon in hand)]} from the once-a-second positions."""
+    t = tables.get("positions") or {}
+    out: dict[str, list[tuple[int, str]]] = defaultdict(list)
+    for tick, sid, w in zip(*(t.get(c, []) for c in ("tick", "steamid", "active_weapon_name"))):
+        if sid in victims and w:
+            out[sid].append((int(tick), str(w)))
+    return out
+
+
+def _defuses(bundle: EventBundle, mt, reals: list[dict]) -> set[tuple[str, int]]:
+    """(player, round) of every defuse made while an enemy was alive."""
+    out = set()
+    B = funstats._frame(bundle.tables, "bomb", mt.last_tick)
+    for event, tick, sid in zip(B["event"], B["tick"], B["user_steamid"]):
+        if event != "bomb_defused" or sid is None:
+            continue
+        r = mt.rnd(tick)
+        side = mt.side_of(sid, r)
+        if side in (2, 3):
+            enemies = {s for s in mt.side if mt.side_of(s, r) == 5 - side}
+            if enemies - {k["vic"] for k in reals if k["r"] == r and k["tick"] <= tick}:
+                out.add((sid, r))
+    return out
+
 
 def _health_at(damage, mt, sid: str, r: int, tick: int) -> int:
     """Health after the last hit up to tick (kills don't store it): 100 without a hit."""
@@ -196,13 +240,27 @@ def find_plays(bundle: EventBundle, steam_ids: list[str]) -> dict[str, list[dict
          zip(D["tick"], D["user_steamid"], D["health"]) if v in wanted), key=lambda x: x[:2])]
 
     by: dict[tuple[str, int], list[dict]] = defaultdict(list)
+    reals: list[dict] = []
+    opened: set[int] = set()
+    trade_ticks = SCORING["play"]["trade_s"] * mt.tr
     last_real: dict[tuple[int, int], int] = {}     # (round, victims' team) -> last tick
     for k in K.to_dict("records"):
         if not k["real"] or k["tick"] < mt.fe[k["r"] - 1]:    # before the first round: warmup
             continue
         last_real[(k["r"], int(k["vt"]))] = int(k["tick"])
+        k["extra"] = set()
+        if k["live"] and k["r"] not in opened:
+            opened.add(k["r"])
+            k["extra"].add("opening")
+        if any(x["r"] == k["r"] and x["att"] == k["vic"] and x["vt"] == k["at"]
+               and x["vic"] != k["att"] and k["tick"] - x["tick"] <= trade_ticks for x in reals):
+            k["extra"].add("trade")
+        reals.append(k)
         if k["att"] in wanted:
             by[(k["att"], k["r"])].append(k)
+    held = _held(bundle.tables, {k["vic"] for ks in by.values() for k in ks
+                                 if k["w"] in funstats.PISTOLS})
+    defuses = _defuses(bundle, mt, reals)
 
     out: dict[str, list[dict]] = {s: [] for s in steam_ids}
     for (sid, r), ks in by.items():
@@ -211,22 +269,28 @@ def find_plays(bundle: EventBundle, steam_ids: list[str]) -> dict[str, list[dict
         for k in ks:
             f = {name for name, col in FLAG_COLS if funstats._num(k.get(col), 0)}
             f |= {"knife"} if is_knife(k["w"]) else {"zeus"} if k["w"] == "taser" else set()
-            flags.append(f)
+            if k["w"] in funstats.PISTOLS:
+                last = [w for t, w in held.get(k["vic"], [])
+                        if 0 <= k["tick"] - t <= HELD_MAX_S * mt.tr]
+                f |= {"eco"} if last and last[-1] in RIFLES else set()
+            flags.append(f | k["extra"])
         side, end = mt.side_of(sid, r), mt.end[r - 1]
         ended = (reasons[r - 1] in END_REASONS and mt.winner[r - 1] == side
                  and abs(end - ticks[-1]) <= END_TICKS
                  and last_real.get((r, 5 - side)) == ticks[-1]) if side in (2, 3) else False
         p = Play(ticks, flags, clutches.get((r, sid), 0),
-                 _health_at(damage, mt, sid, r, ticks[-1]), ended, mt.tr)
+                 _health_at(damage, mt, sid, r, ticks[-1]), ended,
+                 (sid, r) in defuses, mt.tr)
         if not is_candidate(p):
             continue
         s = score(p)
         what = label(len(ks), p.clutch)
         out[sid].append({
             "round": r, "title": f"{what} on {map_name(bundle.header.get('map'))}",
-            "label": what, "score": s.final, "play_score": s.play, "watch_score": s.watch,
+            "label": what, "score": s.final, "tier": tier(s.final), "play_score": s.play, "watch_score": s.watch,
             "reasons": s.reasons, "clutch_size": p.clutch or None,
             "health_at_last_kill": p.health, "ended_round": ended,
+            "defused_under_pressure": p.defused,
             "round_start_tick": mt.start[r - 1], "round_end_tick": end,
             "kills": [{"tick": t, "weapon": k["w"],
                        "victim": {"steam_id": k["vic"], "name": names.get(k["vic"])},
