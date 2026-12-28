@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterator, Literal
 
-from cs2tracker import db, funstats, records
+from cs2tracker import clips, db, funstats, records
 from cs2tracker.demo import DemoParseError, ParsedDemo, parse_demo, stats_from_bundle
 from cs2tracker.events import (
     EVENTS_FORMAT,
@@ -267,6 +267,8 @@ def _run(conn: sqlite3.Connection, path: Path, me: str, parse, now,
             if bundle is not None and mid is not None:  # no row points at it any more
                 bundle_path(events_dir, mid).unlink(missing_ok=True)
             raise
+        if bundle is not None:  # after the commit: it can't undo or fail the import
+            clips.score_safely(conn, mid, me, events_dir, bundle)
         if target is not None:
             return ImportResult(sp, "attached", mid, f"attached to {target_source} match")
         return ImportResult(sp, "added", mid, "")

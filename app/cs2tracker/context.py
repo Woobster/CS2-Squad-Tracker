@@ -53,6 +53,8 @@ class Ctx:
     boiler_cmd: list[str] | None
     runner: JobRunner
     extract: Callable = extract_events
+    base_url: str | None = None          # http://127.0.0.1:<port>/, known once it's served
+    notifier: Callable[[str, int], None] | None = None
 
     @property
     def db_path(self) -> Path:

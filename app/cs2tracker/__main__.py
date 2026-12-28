@@ -50,6 +50,7 @@ def main(argv: list[str] | None = None) -> None:
 
 
 def _serve(args, port: int) -> None:
+    from cs2tracker import notify
     from cs2tracker.app import create_app
     from cs2tracker.db import NewerDatabaseError
     try:
@@ -60,6 +61,8 @@ def _serve(args, port: int) -> None:
     config = make_server_config(port, app=app)
     server = uvicorn.Server(config)
     url = f"http://{HOST}:{config.port}/"
+    app.state.ctx.base_url = url  # what a notification opens
+    notify.clear_old()
     print("CS2 Squad Tracker running — close this window to quit")
     print(url, flush=True)
     if not args.no_browser:

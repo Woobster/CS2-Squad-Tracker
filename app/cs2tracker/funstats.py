@@ -108,6 +108,7 @@ import json
 import math
 from bisect import bisect_left
 from collections import Counter, defaultdict
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
@@ -267,6 +268,51 @@ class _Match:
         return self.fe[r - 1] <= tick <= self.end[r - 1]
 
 
+def kill_frame(bundle: EventBundle, mt: _Match) -> pd.DataFrame:
+    """The kills table up to last_tick, with round (r), base weapon (w), short id columns
+    (att, vic, ast), teams (at, vt) and the real / team-kill (tk) / live flags."""
+    K = _frame(bundle.tables, "kills", mt.last_tick)
+    K["r"] = [mt.rnd(t) for t in K["tick"]]
+    K["w"] = [_base(w) for w in K["weapon"]]
+    K["att"], K["vic"], K["ast"] = K["attacker_steamid"], K["user_steamid"], K["assister_steamid"]
+    at_l = [_num(x) for x in K["attacker_team_num"]]   # lists: a column would hold NaN
+    vt_l = [_num(x) for x in K["user_team_num"]]
+    K["at"], K["vt"] = at_l, vt_l
+    K["real"] = [bool(a) and a != v and at is not None and vt is not None and at != vt
+                 for a, v, at, vt in zip(K["att"], K["vic"], at_l, vt_l)]
+    K["tk"] = [bool(a) and a != v and at is not None and at == vt
+               for a, v, at, vt in zip(K["att"], K["vic"], at_l, vt_l)]
+    K["live"] = [mt.live(t, r) for t, r in zip(K["tick"], K["r"])]
+    return K
+
+
+@dataclass
+class LastAlive:
+    """One player left alone on their side; a 1vN clutch when enemies >= 1."""
+    round: int
+    steam_id: str
+    enemies: int
+    won: bool
+
+
+def last_alives(mt: _Match, live: pd.DataFrame):
+    """Every LastAlive of the match, replaying the live deaths (same-tick ones together)."""
+    for r in range(1, mt.n + 1):
+        alive = {t: {s for s in mt.side if mt.side_of(s, r) == t} for t in (2, 3)}
+        done: set[int] = set()
+        g = live[live["r"] == r]
+        for _, gt in g.groupby("tick", sort=True):
+            for v in gt["vic"]:
+                for t in (2, 3):
+                    alive[t].discard(v)
+            for t in (2, 3):
+                if t in done or len(alive[t]) != 1:
+                    continue
+                done.add(t)
+                (p,) = alive[t]
+                yield LastAlive(r, p, len(alive[5 - t]), mt.winner[r - 1] == t)
+
+
 def _dist_m(row) -> float | None:
     a = [_num(row[f"attacker_{c}"]) for c in "XYZ"]
     v = [_num(row[f"user_{c}"]) for c in "XYZ"]
@@ -293,18 +339,7 @@ def compute(bundle: EventBundle) -> dict[str, dict]:
             S[sid][key] += v
 
     # ---------------------------------------------------------------- kills
-    K = _frame(tables, "kills", mt.last_tick)
-    K["r"] = [mt.rnd(t) for t in K["tick"]]
-    K["w"] = [_base(w) for w in K["weapon"]]
-    K["att"], K["vic"], K["ast"] = K["attacker_steamid"], K["user_steamid"], K["assister_steamid"]
-    at_l = [_num(x) for x in K["attacker_team_num"]]   # lists: a column would hold NaN
-    vt_l = [_num(x) for x in K["user_team_num"]]
-    K["at"], K["vt"] = at_l, vt_l
-    K["real"] = [bool(a) and a != v and at is not None and vt is not None and at != vt
-                 for a, v, at, vt in zip(K["att"], K["vic"], at_l, vt_l)]
-    K["tk"] = [bool(a) and a != v and at is not None and at == vt
-               for a, v, at, vt in zip(K["att"], K["vic"], at_l, vt_l)]
-    K["live"] = [mt.live(t, r) for t, r in zip(K["tick"], K["r"])]
+    K = kill_frame(bundle, mt)
     real = _where(K, K["real"])
 
     flag = lambda c: [bool(_num(x, 0)) for x in real[c]]  # noqa: E731
@@ -391,27 +426,13 @@ def compute(bundle: EventBundle) -> dict[str, dict]:
             S[avenger]["avenged"][vic] = S[avenger]["avenged"].get(vic, 0) + 1
 
     # clutches and last alive
-    for r in range(1, n + 1):
-        alive = {t: {s for s in mt.side if mt.side_of(s, r) == t} for t in (2, 3)}
-        done: set[int] = set()
-        g = live[live["r"] == r]
-        for _, gt in g.groupby("tick", sort=True):
-            for v in gt["vic"]:
-                for t in (2, 3):
-                    alive[t].discard(v)
-            for t in (2, 3):
-                if t in done or len(alive[t]) != 1:
-                    continue
-                done.add(t)
-                (p,) = alive[t]
-                won = mt.winner[r - 1] == t
-                add(p, "last_alive")
-                add(p, "last_alive_won", int(won))
-                enemies = len(alive[5 - t])
-                if enemies >= 1 and p in S:
-                    k = str(min(enemies, 5))
-                    S[p]["clutch_attempts"][k] += 1
-                    S[p]["clutch_wins"][k] += int(won)
+    for la in last_alives(mt, live):
+        add(la.steam_id, "last_alive")
+        add(la.steam_id, "last_alive_won", int(la.won))
+        if la.enemies >= 1 and la.steam_id in S:
+            k = str(min(la.enemies, 5))
+            S[la.steam_id]["clutch_attempts"][k] += 1
+            S[la.steam_id]["clutch_wins"][k] += int(la.won)
 
     # survival, KAST, time alive
     death_tick: dict[tuple[str, int], int] = {}

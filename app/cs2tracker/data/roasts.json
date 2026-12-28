@@ -6,7 +6,7 @@
    "op": ">=",
    "value": 5
   },
-  "trash": "{name} flashed his own team {n} times. At this point he's on their payroll.",
+  "trash": "{name} flashed their own team {n} times. At this point the other team is paying them.",
   "friendly": "{name} flashed the team {n} times. Just wanted everyone to see the light."
  },
  {
@@ -26,7 +26,7 @@
    "op": ">=",
    "value": 10
   },
-  "trash": "{name} died with {n} grenades still in his pocket. Saving them for retirement.",
+  "trash": "{name} died with {n} grenades still in their pocket. Saving them for retirement.",
   "friendly": "{name} died with {n} grenades never thrown. Saving the best for later."
  },
  {
@@ -133,7 +133,7 @@
    "op": ">=",
    "value": 3
   },
-  "trash": "{name} got {n} wallbang kills. Walls fear him. Enemies don't.",
+  "trash": "{name} got {n} wallbang kills. Walls are scared. Enemies aren't.",
   "friendly": "{name} got {n} wallbang kills. The walls are on their side, at least."
  },
  {
@@ -170,7 +170,7 @@
     "value": 0.5
    }
   ],
-  "trash": "{name} played {p} of {t} matches and still topped the K/D. Imagine if he'd stayed.",
+  "trash": "{name} played {p} of {t} matches and still topped the K/D. Imagine if they'd stayed.",
   "friendly": "{name} played {p} of {t} matches and still topped the K/D. Imagine a full night of that."
  },
  {
@@ -228,7 +228,7 @@
    }
   ],
   "rate": true,
-  "trash": "{name} hit {s}% of his shots. Stormtroopers are taking notes.",
+  "trash": "{name} hit {s}% of their shots. Stormtroopers are taking notes.",
   "friendly": "{name} hit {s}% of their shots. Spreading the bullets around generously."
  },
  {
@@ -240,5 +240,191 @@
   },
   "trash": "{name} was the first to die in {n} rounds. Professional spectator.",
   "friendly": "{name} was the first to die in {n} rounds. Great view from up there, though."
+ },
+ {
+  "id": 21,
+  "stat": "team_kills",
+  "when": {
+   "op": ">=",
+   "value": 1
+  },
+  "trash": "{name} killed {n} teammate{s}. Wrong team, right aim.",
+  "friendly": "{name} took out {n} teammate{s}. Keeping everyone on their toes."
+ },
+ {
+  "id": 22,
+  "stat": "decoys_thrown",
+  "when": {
+   "op": ">=",
+   "value": 3
+  },
+  "trash": "{name} threw {n} decoys. The enemy wasn't fooled. Neither were we.",
+  "friendly": "{name} threw {n} decoys. A true believer in the art of deception."
+ },
+ {
+  "id": 23,
+  "stat": "molotovs_thrown",
+  "when": {
+   "op": ">=",
+   "value": 10
+  },
+  "trash": "{name} threw {n} molotovs. Not a CS player, an arsonist.",
+  "friendly": "{name} threw {n} molotovs. Keeping the whole map warm."
+ },
+ {
+  "id": 24,
+  "stat": "he_molotov_thrown",
+  "when": {
+   "op": ">=",
+   "value": 10
+  },
+  "needs": [
+   {
+    "stat": "util_dmg_per_nade",
+    "op": "<=",
+    "value": 10
+   }
+  ],
+  "trash": "{name} threw {n} HEs and molotovs for {dmg} damage. Fireworks, basically.",
+  "friendly": "{name} threw {n} HEs and molotovs for {dmg} damage. Pretty, though."
+ },
+ {
+  "id": 25,
+  "stat": "avg_time_alive_s",
+  "when": {
+   "op": "<=",
+   "value": 35
+  },
+  "needs": [
+   {
+    "stat": "avg_time_alive_s",
+    "op": ">=",
+    "value": 1
+   }
+  ],
+  "rate": true,
+  "trash": "{name} lived {s} seconds a round on average. Speedrun any%.",
+  "friendly": "{name} lived {s} seconds a round on average. Always first to the action."
+ },
+ {
+  "id": 26,
+  "stat": "weapons_dropped_to_enemies",
+  "when": {
+   "op": ">=",
+   "value": 3
+  },
+  "trash": "{name} armed the enemy {n} times. Charity starts at home.",
+  "friendly": "{name} lent the enemy a gun {n} times. Generous to a fault."
+ },
+ {
+  "id": 27,
+  "stat": "taser_buys",
+  "when": {
+   "op": ">=",
+   "value": 2
+  },
+  "needs": [
+   {
+    "stat": "zeus_kills",
+    "op": "<=",
+    "value": 0
+   }
+  ],
+  "trash": "{name} bought {n} tasers and zapped nobody.",
+  "friendly": "{name} bought {n} tasers. The big zap is coming, any day now."
+ },
+ {
+  "id": 28,
+  "stat": "blind_kills",
+  "when": {
+   "op": ">=",
+   "value": 2
+  },
+  "trash": "{name} got {n} kills while blind. Eyes are overrated.",
+  "friendly": "{name} got {n} kills while blind. Who needs to see, anyway?"
+ },
+ {
+  "id": 29,
+  "stat": "noscope_kills",
+  "when": {
+   "op": ">=",
+   "value": 1
+  },
+  "trash": "{name} hit a no-scope. We'll be hearing about this for a year.",
+  "friendly": "{name} hit a no-scope. Absolute cinema."
+ },
+ {
+  "id": 30,
+  "stat": "ninja_defuses",
+  "when": {
+   "op": ">=",
+   "value": 1
+  },
+  "trash": "{name} defused right under the enemy's nose. Rude.",
+  "friendly": "{name} pulled off a ninja defuse. Sneaky and stylish."
+ },
+ {
+  "id": 31,
+  "stat": "closest_m",
+  "when": {
+   "op": "<=",
+   "value": 1.0
+  },
+  "trash": "{name} got a kill from {m} m away. That's not a gunfight, that's a hug.",
+  "friendly": "{name} got a kill from {m} m away. Up close and personal."
+ },
+ {
+  "id": 32,
+  "stat": "deaths",
+  "when": {
+   "op": "top",
+   "value": null
+  },
+  "needs": [
+   {
+    "stat": "deaths_per_match",
+    "op": ">=",
+    "value": 19
+   }
+  ],
+  "trash": "{name} died {n} times. The death cam has a favourite.",
+  "friendly": "{name} died {n} times. Spent a lot of time supporting from the sidelines."
+ },
+ {
+  "id": 33,
+  "stat": "rounds_survived",
+  "when": {
+   "op": ">=",
+   "value": 8
+  },
+  "needs": [
+   {
+    "stat": "kills_minus_survived",
+    "op": "<=",
+    "value": 0
+   }
+  ],
+  "trash": "{name} survived {n} rounds with {k} kills. Alive, technically.",
+  "friendly": "{name} survived {n} rounds with {k} kills. Safe and sound, every time."
+ },
+ {
+  "id": 34,
+  "stat": "flash_assists",
+  "when": {
+   "op": ">=",
+   "value": 5
+  },
+  "trash": "{name} got {n} flash assists. Does the work, someone else gets the kill.",
+  "friendly": "{name} got {n} flash assists. The unsung hero of the night."
+ },
+ {
+  "id": 35,
+  "stat": "plants",
+  "when": {
+   "op": ">=",
+   "value": 8
+  },
+  "trash": "{name} planted {n} times. Bomb delivery, no tips.",
+  "friendly": "{name} planted the bomb {n} times. Reliable delivery service."
  }
 ]

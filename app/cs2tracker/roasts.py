@@ -1,6 +1,6 @@
 """Roast of the night (spec v1.3 §4). Pure functions: no database access.
 
-The 20 templates live in ``data/roasts.json``: ``{id, stat, when: {op, value}, needs?,
+The 35 templates live in ``data/roasts.json``: ``{id, stat, when: {op, value}, needs?,
 rate?, trash, friendly}``. ``trash`` is the spec wording verbatim; ``friendly`` is the same
 joke, warmer. Placeholders are filled from ``awards.session_totals`` totals.
 
@@ -39,6 +39,10 @@ from cs2tracker.stats import played_text
 TEMPLATES: list[dict] = json.loads((awards.DATA_DIR / "roasts.json")
                                    .read_text(encoding="utf-8"))
 MAX_ROASTS = 2
+# v1.3.4 templates whose only placeholder is {n} = the trigger stat
+SIMPLE_N = {22: "decoys_thrown", 23: "molotovs_thrown", 26: "weapons_dropped_to_enemies",
+            27: "taser_buys", 28: "blind_kills", 32: "deaths", 34: "flash_assists",
+            35: "plants"}
 TEAM_TEMPLATE = 18
 
 
@@ -106,6 +110,20 @@ def _vars(tid: int, t: dict, ctx: dict, played: dict, total: int, pid: int) -> d
         return {"s": n(t["accuracy"])}
     if tid == 20:
         return {"n": n(t["first_deaths"])}
+    if tid == 21:
+        return {"n": n(t["team_kills"]), "s": "" if t["team_kills"] == 1 else "s"}
+    if tid == 24:
+        return {"n": n(t["he_molotov_thrown"]), "dmg": n(t.get("utility_dmg", 0))}
+    if tid == 25:
+        return {"s": n(round(t["avg_time_alive_s"]))}
+    if tid in (29, 30):
+        return {}
+    if tid == 31:
+        return {"m": f"{t['closest_m']:.1f}"}
+    if tid == 33:
+        return {"n": n(t["rounds_survived"]), "k": n(t["kills"])}
+    if tid in SIMPLE_N:
+        return {"n": n(t[SIMPLE_N[tid]])}
     raise KeyError(tid)
 
 

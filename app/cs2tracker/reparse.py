@@ -9,7 +9,7 @@ tracked players (records.rebuild_for), in the same transaction.
 from pathlib import Path
 from typing import Callable
 
-from cs2tracker import db, funstats, importer, records
+from cs2tracker import clips, db, funstats, importer, records
 from cs2tracker.demo import ParsedDemo, parse_demo, stats_from_bundle
 from cs2tracker.events import EventBundle, bundle_path, extract_events, read_bundle
 
@@ -78,6 +78,8 @@ def reparse_all(conn, me: str, backups_dir: Path, parse=parse_demo,
                 records.rebuild_for(conn, [mid])
                 conn.commit()
                 res["status"] = status
+                if bundle is not None or stored is not None:
+                    clips.score_safely(conn, mid, me, events_dir, bundle or stored)
         except Exception as e:
             conn.rollback()
             res.update(status="failed", reason=f"{type(e).__name__}: {e}")
