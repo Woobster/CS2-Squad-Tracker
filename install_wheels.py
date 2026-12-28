@@ -48,7 +48,12 @@ def main(argv: list[str]) -> int:
     if len(argv) != 3:
         print("usage: install_wheels.py <wheels_dir> <site_packages_dir>")
         return 2
-    for name in install(Path(argv[1]), Path(argv[2])):
+    names = install(Path(argv[1]), Path(argv[2])) if Path(argv[1]).is_dir() else []
+    if not names:
+        print("No libraries found to install. This looks like the source code, not the app:")
+        print("download CS2SquadTracker-v<version>.zip from the Releases page instead.")
+        return 1
+    for name in names:
         print("  installed", name)
     return 0
 
